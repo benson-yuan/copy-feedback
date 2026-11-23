@@ -2,6 +2,11 @@
 #SingleInstance Force
 Persistent
 
+;@Ahk2Exe-SetName copy-feedback
+;@Ahk2Exe-SetDescription copy-feedback
+;@Ahk2Exe-SetVersion 1.0.0
+;@Ahk2Exe-SetCopyright MIT License
+
 ; ===== copy-feedback: instant feedback for Ctrl+C / Ctrl+X =====
 ; Success        -> green tip with char / line count
 ; Nothing copied -> orange tip; if the clipboard changes a moment later, it turns green in place
