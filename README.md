@@ -18,7 +18,7 @@ when the copy **didn't** happen.
 - **Slow copies are not false alarms** → if the clipboard changes up to 2.5 s after the orange tip (big Excel ranges, remote desktop), the tip turns green in place
 - **Terminals** → `⚠ Nothing copied · Ctrl+C is interrupt in terminals`
 - **Other clipboard writes** (right-click → Copy, "copy" buttons on web pages, screenshot tools, scripts) → grey `• Clipboard updated`; can be turned off from the tray menu
-- **Shows up where you're looking** → next to the mouse, or under the text caret if you selected with the keyboard (Shift+arrows, Ctrl+A)
+- **Shows up where you're looking** → next to the mouse, or under the text caret if you selected with the keyboard (Shift+arrows, Ctrl+A) in an app with a system caret (Notepad, Office, ...)
 - **Stays out of the way** → never takes focus, click-through, fades out on its own, and stays silent while a fullscreen app, game or presentation is running
 - Ctrl+X and Ctrl+Insert are covered too
 - Tiny: about 3 MB of private memory, idle unless you copy
@@ -32,9 +32,10 @@ when the copy **didn't** happen.
    for another 2.5 s in case the app was just slow.
 4. Clipboard changes that weren't preceded by Ctrl+C are reported separately.
 
-The caret position comes from MSAA (`OBJID_CARET`, works in Chrome, Edge, Electron apps and Office),
-falling back to the Win32 caret. Fullscreen detection uses `SHQueryUserNotificationState`, the same
-signal Windows uses to hold back its own notifications.
+The caret position comes from the Win32 system caret (`GetGUIThreadInfo`). MSAA (`OBJID_CARET`) is
+deliberately not used: on some Windows builds the object it returns crashes the calling process, which a
+script can't recover from. Fullscreen detection uses `SHQueryUserNotificationState`, the same signal
+Windows uses to hold back its own notifications.
 
 ## Install
 
@@ -86,7 +87,8 @@ manager, so someone looking at your screen could see a password's length.
   administrator, so there is no feedback there unless you run copy-feedback as administrator too.
 - **Late window**: within 2.5 s after an orange tip, any clipboard change counts as the late result of
   that Ctrl+C — for example a "copy" button you click right after.
-- **Caret position** depends on the app exposing its caret. When it doesn't, the tip appears next to the mouse.
+- **Caret position** only works in apps that use the Win32 system caret. Chrome, Edge and Electron apps
+  (VS Code, Discord, ...) don't, so there the tip always appears next to the mouse.
 - Apps that remap Ctrl+C to something other than copy (some terminals, vim) may show "Nothing copied".
 
 ## Similar tools

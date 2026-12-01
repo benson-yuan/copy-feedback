@@ -4,7 +4,7 @@ Persistent
 
 ;@Ahk2Exe-SetName copy-feedback
 ;@Ahk2Exe-SetDescription copy-feedback
-;@Ahk2Exe-SetVersion 1.0.0
+;@Ahk2Exe-SetVersion 1.0.1
 ;@Ahk2Exe-SetCopyright MIT License
 
 ; ===== copy-feedback: instant feedback for Ctrl+C / Ctrl+X =====
@@ -162,34 +162,28 @@ CaretAnchor() {
     return {src: "caret", px: cx, py: cy, x: cx, y: cy + ch + 6, upY: cy - 6}
 }
 
+; Win32 system caret via GetGUIThreadInfo (Notepad, Office and other classic apps).
+; Deliberately no MSAA (OBJID_CARET): on some Windows builds the object it returns
+; crashes the calling process on first use, which no try/catch can recover from.
+; Apps without a system caret (Chrome, Electron, ...) fall back to the mouse position.
 GetCaretRect(&cx, &cy, &ch) {
-    static IID_IAccessible := 0
-    if !IID_IAccessible {
-        IID_IAccessible := Buffer(16)
-        DllCall("ole32\CLSIDFromString", "Str", "{618736E0-3C3D-11CF-810C-00AA00389B71}", "Ptr", IID_IAccessible)
-    }
-    ; 1) MSAA caret (Chrome / Edge / Electron / Office, ...)
-    try {
-        hwnd := WinExist("A"), pacc := 0
-        ; 0xFFFFFFF8 = OBJID_CARET
-        if hwnd && !DllCall("oleacc\AccessibleObjectFromWindow", "Ptr", hwnd, "UInt", 0xFFFFFFF8
-                            , "Ptr", IID_IAccessible, "Ptr*", &pacc) && pacc {
-            acc := ComObjFromPtr(pacc)
-            bx := Buffer(4, 0), by := Buffer(4, 0), bw := Buffer(4, 0), bh := Buffer(4, 0)
-            acc.accLocation(ComValue(0x4003, bx.Ptr), ComValue(0x4003, by.Ptr)
-                          , ComValue(0x4003, bw.Ptr), ComValue(0x4003, bh.Ptr), 0)
-            cx := NumGet(bx, "Int"), cy := NumGet(by, "Int"), ch := NumGet(bh, "Int")
-            if (cx || cy) && ch > 0
-                return true
-        }
-    }
-    ; 2) Win32 system caret (Notepad and other classic apps)
-    CoordMode("Caret", "Screen")
-    if CaretGetPos(&cx, &cy) {
-        ch := 20
-        return true
-    }
-    return false
+    size := A_PtrSize = 8 ? 72 : 48           ; sizeof(GUITHREADINFO)
+    rcOff := A_PtrSize = 8 ? 56 : 32           ; offset of rcCaret
+    gti := Buffer(size, 0)
+    NumPut("UInt", size, gti, 0)
+    if !DllCall("GetGUIThreadInfo", "UInt", 0, "Ptr", gti)   ; 0 = foreground thread
+        return false
+    hwndCaret := NumGet(gti, 8 + 5 * A_PtrSize, "Ptr")
+    if !hwndCaret
+        return false
+    left := NumGet(gti, rcOff, "Int"), top := NumGet(gti, rcOff + 4, "Int")
+    bottom := NumGet(gti, rcOff + 12, "Int")
+    pt := Buffer(8)
+    NumPut("Int", left, "Int", top, pt)
+    DllCall("ClientToScreen", "Ptr", hwndCaret, "Ptr", pt)
+    cx := NumGet(pt, 0, "Int"), cy := NumGet(pt, 4, "Int")
+    ch := (bottom - top > 0) ? bottom - top : 20
+    return true
 }
 
 ; ---- Fullscreen / presentation detection ----
